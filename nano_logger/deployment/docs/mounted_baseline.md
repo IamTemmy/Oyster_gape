@@ -15,7 +15,7 @@ Raw: [`../data/mounted_baseline_20261202.csv`](../data/mounted_baseline_20261202
 | s1 | 509 | ~4.5 mm | ~60 % of peak |
 | s2 | 517 | ~4.5 mm | ~60 % |
 | s3 | 400 | ~3.5 mm | ~85 % |
-| s4 | 415 | ~3.6 mm | ~80 % |
+| **s4** | **415** | **~3.6 mm** | ~80 % — **DEAD OYSTER, see below** |
 | **s5** | **769** | **~8.3 mm** | **~25 %** |
 | s6 | 412 | ~3.6 mm | ~80 % |
 
@@ -38,6 +38,38 @@ deployment data.**
 s5 also moved a long way during mounting: it read 87 (hard saturated against the
 magnet) in `LOG0004` and `LOG0005`, then 769 once mounted. Worth checking how
 securely that magnet is fixed.
+
+---
+
+## s4 is mounted on a dead oyster
+
+**Recorded at deployment: the s4 sensor/magnet pair was mistakenly fitted to a dead
+oyster.** That channel will not produce gape behaviour.
+
+**Do not read s4 as biological data.** Any apparent signal on it is instrumental, not
+behavioural.
+
+### It is still useful — treat it as the control channel
+
+A dead animal does not gape, so s4 records everything *except* oyster behaviour:
+
+- the true noise floor of a mounted channel over 30 days
+- thermal drift in the sensor and the supply rail (the HAL2425 is ratiometric, so
+  pack voltage decay appears as apparent gape drift on every channel)
+- mechanical artifacts — current, wave action, cable tug, magnet creep
+- any common-mode step from the logger itself
+
+Subtracting or regressing s4 against the live channels separates real gape from
+shared drift. A deployment without a control channel cannot do that, so this
+accident supplies something the design did not otherwise include.
+
+**Caveat:** s4 sits at ~3.6 mm, among the most sensitive placements, while s5 sits at
+~8.3 mm. The channels do not share a common sensitivity, so s4 must be scaled before
+it is used as a reference for any other channel.
+
+### Live channels
+
+**s1, s2, s3, s5, s6** — five live oysters. s5 at reduced resolution (see above).
 
 ---
 
@@ -101,4 +133,36 @@ with 455 MB on it. This confirms the fragmentation explanation for that jitter.
 **Not reformatted before deployment.** The card had already demonstrated six clean
 writes in this exact logger, which is what a format would have been protecting
 against; reformatting would have reset it to unverified and cost another validation
-cycle. The deployment run therefore lands on **`LOG0007.CSV`**.
+cycle.
+
+---
+
+## Deployment record
+
+| | |
+|---|---|
+| **Deployment file** | **`LOG0008.CSV`** |
+| RTC anchored | `unix 1796246523` = **2026-12-02 21:22:03 UTC** (15:22:03 CST) |
+| Anchor confirmed | serial echoed `>> RTC now reads 2026-12-2 21:22:3` |
+| Live channels | s1, s2, s3, s5, s6 |
+| Control channel | s4 (dead oyster) |
+| Low-resolution channel | s5 (~8.3 mm standoff) |
+
+### Open item for retrieval
+
+The board was sealed without confirming that `time_valid=1` actually landed in the
+file after USB was disconnected. The DS3231 has no coin cell, so a reset at that
+moment would have lost the anchor.
+
+**Check on retrieval:**
+
+- **`LOG0009.CSV` exists** → the board reset when USB was pulled. `LOG0008` holds only
+  the pre-reset rows and the anchor was lost.
+- **No `LOG0009`, and `LOG0008` carries `time_valid=1`** → anchored cleanly.
+
+Either outcome is recoverable. `ms` and `sample` are generated on the Nano and remain
+a exact relative axis, and the deployment start is known to the second
+(2026-12-02 21:22:03 UTC), so absolute time can be reconstructed regardless.
+
+**Design fix for the next build: fit the DS3231 coin cell.** Every anchoring risk in
+this deployment traces to its absence.
