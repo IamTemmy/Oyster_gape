@@ -14,8 +14,8 @@ Raw: [`../data/mounted_baseline_20261202.csv`](../data/mounted_baseline_20261202
 |---|---|---|---|
 | s1 | 509 | ~4.5 mm | ~60 % of peak |
 | s2 | 517 | ~4.5 mm | ~60 % |
-| s3 | 400 | ~3.5 mm | ~85 % |
-| **s4** | **415** | **~3.6 mm** | ~80 % — **DEAD OYSTER, see below** |
+| **s3** | 400 | ~3.5 mm | ~85 % — **oyster inverted, see below** |
+| **s4** | 415 | ~3.6 mm | ~80 % — **oyster inverted, see below** |
 | **s5** | **769** | **~8.3 mm** | **~25 %** |
 | s6 | 412 | ~3.6 mm | ~80 % |
 
@@ -41,35 +41,49 @@ securely that magnet is fixed.
 
 ---
 
-## s4 is mounted on a dead oyster
+## s3 and s4 oysters are mounted upside down
 
-**Recorded at deployment: the s4 sensor/magnet pair was mistakenly fitted to a dead
-oyster.** That channel will not produce gape behaviour.
+**All six channels carry live oysters.** An earlier fit put s4 on a dead oyster; it
+was replaced with a live one before deployment.
 
-**Do not read s4 as biological data.** Any apparent signal on it is instrumental, not
-behavioural.
+**The oysters on s3 and s4 were placed inverted.** The biologist on site advised that
+oysters survive in that orientation, so this is recorded as a **possible confound to
+check for, not a known fault**.
 
-### It is still useful — treat it as the control channel
+### Why orientation could matter
 
-A dead animal does not gape, so s4 records everything *except* oyster behaviour:
+Oyster valve movement is asymmetric by mechanism. The hinge ligament springs the
+shell *open* passively; the adductor muscle pulls it *closed* actively. Gravity acts
+on the free valve and therefore adds to one of those directions and subtracts from
+the other. Inverting the animal swaps which.
 
-- the true noise floor of a mounted channel over 30 days
-- thermal drift in the sensor and the supply rail (the HAL2425 is ratiometric, so
-  pack voltage decay appears as apparent gape drift on every channel)
-- mechanical artifacts — current, wave action, cable tug, magnet creep
-- any common-mode step from the logger itself
+Plausible effects on the data, none of them established:
 
-Subtracting or regressing s4 against the live channels separates real gape from
-shared drift. A deployment without a control channel cannot do that, so this
-accident supplies something the design did not otherwise include.
+- a shift in **resting gape** — the baseline the valve settles to when the adductor
+  relaxes
+- a change in **opening amplitude**, if gravity now opposes the ligament
+- different **closure dynamics**, since the muscle works with or against the valve's
+  weight
+- different sediment and fouling accumulation at the hinge
 
-**Caveat:** s4 sits at ~3.6 mm, among the most sensitive placements, while s5 sits at
-~8.3 mm. The channels do not share a common sensitivity, so s4 must be scaled before
-it is used as a reference for any other channel.
+### How to handle it in analysis
 
-### Live channels
+Compare **s3 and s4** against **s1, s2, s5, s6** for systematic differences in resting
+level, amplitude and closure rate.
 
-**s1, s2, s3, s5, s6** — five live oysters. s5 at reduced resolution (see above).
+**But treat any difference as a hypothesis, not a result.** Two inverted animals
+against four upright ones cannot separate an orientation effect from ordinary
+individual variation — oyster gape behaviour varies widely between individuals in
+the same conditions. A real test needs a designed experiment with balanced groups.
+
+Convenient detail: s3 (~3.5 mm) and s4 (~3.6 mm) sit at nearly identical standoffs,
+so the two inverted animals are directly comparable to each other without scaling.
+
+**Note there is no control channel in this deployment.** Every channel carries a live
+animal, so shared drift — thermal, and the ratiometric drift as pack voltage decays —
+has to be separated statistically across channels rather than measured directly. A
+future deployment should consider deliberately instrumenting one dead shell for
+exactly that purpose.
 
 ---
 
@@ -144,9 +158,10 @@ cycle.
 | **Deployment file** | **`LOG0008.CSV`** |
 | RTC anchored | `unix 1796246523` = **2026-12-02 21:22:03 UTC** (15:22:03 CST) |
 | Anchor confirmed | serial echoed `>> RTC now reads 2026-12-2 21:22:3` |
-| Live channels | s1, s2, s3, s5, s6 |
-| Control channel | s4 (dead oyster) |
+| Live channels | **all six** — s1, s2, s3, s4, s5, s6 |
+| Inverted oysters | s3, s4 |
 | Low-resolution channel | s5 (~8.3 mm standoff) |
+| Control channel | **none** |
 
 ### Open item for retrieval
 
