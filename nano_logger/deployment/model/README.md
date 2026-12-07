@@ -3,7 +3,19 @@
 `assembly.html` is a self-contained interactive 3D model of the deployed logger.
 Open it in a browser; it pulls three.js r128 from cdnjs and needs nothing else.
 
-Also published at <https://claude.ai/artifact/TLRCXfMR7DLsZBoDsM4GuB>.
+## Viewing it
+
+**From a clone** — open `assembly.html` in any browser. Nothing to install, no
+account, no server.
+
+**As a link** — enable GitHub Pages (Settings → Pages → Source: *Deploy from a
+branch* → `main` / `/ (root)` → Save). The model is then served at:
+
+```
+https://iamtemmy.github.io/Oyster_gape/nano_logger/deployment/model/assembly.html
+```
+
+Note that `github.io` serves the whole repository, which is already public.
 
 ---
 
