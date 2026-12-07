@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oyster Gape Logger Assembly</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Instrument console: cold slate ground, sea-cyan accent, amber for callouts.
+   Single dark theme by choice — a 3D viewer commits to one lit world. */
+:root{
+  --ink:#dce3ec; --ink-dim:#8c99ac; --ink-faint:#5d6879;
+  --ground:#0d1117; --panel:#141921; --panel-2:#1b212b; --line:#28303d;
+  --accent:#58b7c9; --accent-dim:#2f6b76; --warm:#e0a060;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--sans);
+     font-size:15px;line-height:1.5;display:flex;flex-direction:column;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel);
+       display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;flex:none}
+header h1{margin:0;font-size:17px;font-weight:600;letter-spacing:-0.01em;text-wrap:balance}
+header .meta{font-family:var(--mono);font-size:12px;color:var(--ink-dim);
+             display:flex;gap:14px;flex-wrap:wrap}
+header .meta b{color:var(--accent);font-weight:500}
+</style>
+<header>
+  <h1>Oyster Gape Logger — Node N1</h1>
+  <div class="meta">
+    <span>Deployed <b>2026-12-02</b></span>
+    <span>GCRL</span>
+    <span>6 channels</span>
+    <span>10 Hz</span>
+  </div>
+</header>
+
+<style>
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;min-width:0;background:
+   radial-gradient(ellipse at 50% 35%,#18202b 0%,#0d1117 70%)}
+#stage canvas{display:block;width:100%;height:100%}
+#hint{position:absolute;left:14px;bottom:12px;font-family:var(--mono);font-size:11px;
+      color:var(--ink-faint);pointer-events:none}
+#readout{position:absolute;left:14px;top:14px;font-family:var(--mono);font-size:12px;
+      background:rgba(13,17,23,.82);border:1px solid var(--line);border-radius:5px;
+      padding:9px 12px;max-width:min(330px,62vw);pointer-events:none;opacity:0;transition:opacity .15s}
+#readout.on{opacity:1}
+#readout .r-name{color:var(--accent);font-weight:500;margin-bottom:3px}
+#readout .r-dim{color:var(--ink)}
+#readout .r-note{color:var(--ink-dim);margin-top:4px;font-family:var(--sans);font-size:12px;line-height:1.45}
+</style>
+
+<style>
+#panel{width:316px;flex:none;background:var(--panel);border-left:1px solid var(--line);
+       display:flex;flex-direction:column;min-height:0}
+.ctl{padding:13px 14px;border-bottom:1px solid var(--line);flex:none}
+.ctl h2{margin:0 0 9px;font-size:10px;letter-spacing:.11em;text-transform:uppercase;
+        color:var(--ink-faint);font-weight:600}
+.views{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.views button{font:inherit;font-size:13px;padding:7px 8px;border-radius:5px;cursor:pointer;
+  background:var(--panel-2);color:var(--ink-dim);border:1px solid var(--line);transition:.12s}
+.views button:hover{color:var(--ink);border-color:var(--accent-dim)}
+.views button[aria-pressed="true"]{background:var(--accent-dim);border-color:var(--accent);color:#eaf6f8}
+.views button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.slide{display:flex;align-items:center;gap:10px;margin-top:11px}
+.slide label{font-family:var(--mono);font-size:11px;color:var(--ink-faint);flex:none}
+.slide input{flex:1;accent-color:var(--accent);min-width:0}
+.tog{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px;
+  color:var(--ink-dim);cursor:pointer}
+.tog input{accent-color:var(--warm);width:15px;height:15px;cursor:pointer;flex:none}
+.tog:hover{color:var(--ink)}
+.tog input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#list{overflow-y:auto;flex:1;padding:6px 0 18px}
+.grp{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;
+     color:var(--ink-faint);padding:12px 14px 5px}
+.row{display:flex;gap:10px;padding:6px 14px;cursor:pointer;border-left:2px solid transparent;align-items:flex-start}
+.row:hover,.row.on{background:var(--panel-2);border-left-color:var(--accent)}
+.sw{width:11px;height:11px;border-radius:2px;flex:none;margin-top:4px;border:1px solid rgba(255,255,255,.14)}
+.row .t{min-width:0}
+.row .n{font-size:13px;line-height:1.35}
+.row .d{font-family:var(--mono);font-size:11px;color:var(--ink-dim);
+        font-variant-numeric:tabular-nums;line-height:1.4}
+.row .q{font-family:var(--mono);font-size:11px;color:var(--warm);flex:none;margin-left:auto;margin-top:3px}
+@media (max-width:760px){
+  main{flex-direction:column}
+  #stage{min-height:54vh}
+  #panel{width:auto;border-left:none;border-top:1px solid var(--line);max-height:46vh}
+}
+</style>
+
+<main>
+  <div id="stage">
+    <div id="readout"></div>
+    <div id="hint">drag to orbit · scroll to zoom · click a part</div>
+  </div>
+
+  <aside id="panel">
+    <div class="ctl">
+      <h2>View</h2>
+      <div class="views" id="views">
+        <button data-v="assembled" aria-pressed="true">Assembled</button>
+        <button data-v="cutaway" aria-pressed="false">Cutaway</button>
+        <button data-v="exploded" aria-pressed="false">Exploded</button>
+        <button data-v="deployed" aria-pressed="false">Deployed</button>
+      </div>
+      <div class="slide">
+        <label for="ex">SPREAD</label>
+        <input id="ex" type="range" min="0" max="100" value="0">
+      </div>
+      <label class="tog"><input id="built" type="checkbox">
+        Show as actually deployed</label>
+    </div>
+    <div id="list"></div>
+  </aside>
+</main>
+
+<style>
+footer{flex:none;border-top:1px solid var(--line);background:var(--panel);
+   padding:9px 20px;font-family:var(--mono);font-size:11px;color:var(--ink-faint);
+   display:flex;gap:20px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+footer b{color:var(--ink-dim);font-weight:400}
+@media (max-width:760px){footer{gap:12px;font-size:10px}}
+</style>
+<footer>
+  <span>Overall <b>≈612 mm</b></span>
+  <span>Pipe <b>Ø60.3 × 480 mm</b></span>
+  <span>Pack <b>1S6P, direct</b></span>
+  <span>Cells <b>6 × INR18650-35E</b></span>
+  <span>Dimensions as built; pipe length not recorded at cut</span>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+var T = window.THREE;
+
+/* ---------- palette ---------- */
+var C = {
+  pvc:0xe9e9e3, pvcDark:0xd2d2ca, holder:0x2c3038, cell:0xc98fb5, cellCap:0xb9bec6,
+  carrier:0x343a44, nano:0x1d3c63, sd:0x1f4a6b, rtc:0x8e2f30, boost:0x2566a0,
+  gland:0x15181d, wireR:0xc0392b, wireK:0x23262b, wireB:0x2d6fb8,
+  sensor:0x1a1d22, magnet:0xb6bcc6, oyster:0x6e6a5f, bed:0x1a212b, metal:0xa8b0bb
+};
+
+/* ---------- part spec: single source of truth for model + legend ---------- */
+var PARTS = [
+  {id:'cap_a',   g:'Enclosure', n:'End cap, blank',        d:'2 in threaded, Ø70 × 34 mm', c:C.pvc,
+   note:'Hand tight plus a nudge on PTFE tape. Tapered NPT seals by wedging, so overtightening splits the cap.'},
+  {id:'adapt_a', g:'Enclosure', n:'Male adapter',          d:'2 in MPT × slip, socket 38 mm', c:C.pvcDark,
+   note:'Solvent-welded to the pipe. The first leak test failed here before the joints were cemented.'},
+  {id:'pipe',    g:'Enclosure', n:'Pipe body',             d:'Ø60.3 OD × Ø52.5 ID × 480 mm', c:C.pvc,
+   note:'Schedule 40 PVC. Internal clear length between socket shoulders is about 404 mm.'},
+  {id:'adapt_b', g:'Enclosure', n:'Male adapter, gland end',d:'bore Ø46 mm', c:C.pvcDark,
+   note:'The bore through the thread is the only opening into the tube. It had to clear the 42.1 mm battery holder.'},
+  {id:'cap_b',   g:'Enclosure', n:'End cap, gland',        d:'drilled Ø12.5 mm', c:C.pvc,
+   note:'Gland bonded in with marine epoxy, filleted both faces — the thread was too short to reach a locknut.'},
+  {id:'gland',   g:'Enclosure', n:'PG7 cable gland',       d:'IP68, clamps 3–6.5 mm', c:C.gland,
+   note:'Seals on a round cable. The 18 conductors were fused into one round section with adhesive-lined heat shrink first.'},
+
+  {id:'pack1',   g:'Power', n:'Battery holder 1',   d:'42.1 × 78.8 × 36.7 mm', c:C.holder, q:'1S3P',
+   note:'Reprinted at 72.5 mm cavity. The 2019 file was 2.5 mm short, leaving the spring coil-bound with zero travel.'},
+  {id:'cells1',  g:'Power', n:'Cells, pack 1',      d:'3 × 18650, Ø18.6 × 65 mm', c:C.cell,
+   note:'Samsung INR18650-35E. One cell accepted 706 mAh on test, back-calculating to ≈3500 mAh.'},
+  {id:'pack2',   g:'Power', n:'Battery holder 2',   d:'42.1 × 78.8 × 36.7 mm', c:C.holder, q:'1S3P',
+   note:'Joined in parallel with pack 1 at an XT30 junction, giving 1S6P and ≈21 Ah nominal.'},
+  {id:'cells2',  g:'Power', n:'Cells, pack 2',      d:'3 × 18650', c:C.cell,
+   note:'Slots on this pack were never individually presence-tested before deployment.'},
+  {id:'fuse',    g:'Power', n:'XT30 pair + inline fuse', d:'positive line, heat-shrunk', c:0xe0b41d,
+   note:'Both packs meet at an XT30 junction; the fuse sits in the positive line downstream of it. It is the only protection left after the BMS was removed.'},
+  {id:'wiring',  g:'Power', n:'Internal wiring', d:'24 AWG power, 30 AWG signal', c:C.wireR,
+   note:'Pack 1 routed over pack 2 to the junction. No converter on this build, so the pack rail runs straight to the boards. SPI to the SD module, I2C to the RTC, and six channels of three 30 AWG conductors from the gland to the Nano.'},
+
+  {id:'rtc',     g:'Logger', n:'DS3231 RTC',        d:'38.0 × 21.5 mm', c:C.rtc,
+   note:'No backup coin cell fitted. The clock anchor survives only while the board stays powered.'},
+  {id:'sdmod',   g:'Logger', n:'microSD module',    d:'41.6 × 23.6 mm', c:C.sd,
+   note:'CS on D10. Every row is written, flushed and verified; wr_err counts any that fail.'},
+  {id:'nano',    g:'Logger', n:'Arduino Nano',      d:'43.8 × 18.2 mm', c:C.nano, q:'10 Hz',
+   note:'LED and regulator removed. Timer1 fires every 100 ms; the CPU idles between samples.'},
+  {id:'carriers',g:'Logger', n:'Printed carriers ×4', d:'backs cut to R25.4', c:C.carrier,
+   note:'Convex backs so each board nests against the pipe wall, with a 4 mm cavity under the board.'},
+
+  {id:'harness', g:'Sensing', n:'Sensor harness',   d:'18 conductors', c:C.wireR,
+   note:'Six sensors, three wires each, consolidated into one round section where the gland grips it.'},
+  {id:'sensors', g:'Sensing', n:'HAL2425 sensors ×6', d:'linearized, ±25 mT', c:C.sensor, q:'s1–s6',
+   note:'Usable 1.9–12 mm. Peak sensitivity 305 counts/mm at about 3 mm; below 1.9 mm the output clamps.'},
+  {id:'magnets', g:'Sensing', n:'Magnets ×6',       d:'on the opposing valve', c:C.magnet,
+   note:'Mounted standoffs: s1 4.5, s2 4.5, s3 3.5, s4 3.6, s5 8.3, s6 3.6 mm. s5 is the low-resolution channel.'},
+  {id:'oysters', g:'Sensing', n:'Oysters ×6',       d:'live, instrumented', c:C.oyster,
+   note:'s3 and s4 were mounted inverted. Recorded as a possible confound, not a known fault.'}
+];
+
+/* ---------- renderer ---------- */
+var stage = document.getElementById('stage');
+var renderer = new T.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(stage.clientWidth, stage.clientHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+
+var scene = new T.Scene();
+var camera = new T.PerspectiveCamera(32, stage.clientWidth/stage.clientHeight, 1, 6000);
+
+scene.add(new T.HemisphereLight(0x9fb4cc, 0x11161d, 0.78));
+var key = new T.DirectionalLight(0xffffff, 0.92);
+key.position.set(380, 520, 420); key.castShadow = true;
+key.shadow.mapSize.set(1024,1024);
+key.shadow.camera.left=-420; key.shadow.camera.right=420;
+key.shadow.camera.top=420; key.shadow.camera.bottom=-420; key.shadow.camera.far=1800;
+scene.add(key);
+var rim = new T.DirectionalLight(0x6fb6c8, 0.45); rim.position.set(-420,180,-360); scene.add(rim);
+// fills the bore from below-front, so cutaway internals are not left in shadow
+var fill = new T.DirectionalLight(0xcfe0ee, 0.55); fill.position.set(150,-260,340); scene.add(fill);
+
+/* ---------- helpers ---------- */
+function mat(color, opts){
+  opts = opts||{};
+  return new T.MeshStandardMaterial({
+    color:color, roughness:opts.r!==undefined?opts.r:0.62, metalness:opts.m||0.0,
+    transparent:!!opts.t, opacity:opts.o!==undefined?opts.o:1, side:opts.side||T.FrontSide
+  });
+}
+function tag(mesh, id){
+  mesh.traverse(function(o){ if(o.isMesh){ o.userData.pid = id; o.castShadow=true; o.receiveShadow=true; } });
+  return mesh;
+}
+var registry = {};           // id -> {group, baseX, dir, mats:[]}
+function register(id, group, dir){
+  group.userData.pid = id;
+  tag(group, id);
+  var mats = [];
+  group.traverse(function(o){ if(o.isMesh && mats.indexOf(o.material)<0) mats.push(o.material); });
+  registry[id] = {g:group, baseX:group.position.x, baseY:group.position.y, dir:dir||0, mats:mats};
+  scene.add(group);
+  return group;
+}
+
+/* ---------- geometry: enclosure ---------- */
+var PIPE_L = 480, PIPE_OD = 60.3, PIPE_ID = 52.5, SOCK = 38;
+
+function tubeMesh(ro, ri, len, m){
+  var g = new T.Group();
+  var outer = new T.Mesh(new T.CylinderGeometry(ro, ro, len, 56, 1, true), m);
+  var inner = new T.Mesh(new T.CylinderGeometry(ri, ri, len, 56, 1, true),
+    m.clone()); inner.material.side = T.BackSide;
+  var ringG = new T.RingGeometry(ri, ro, 56);
+  var r1 = new T.Mesh(ringG, m), r2 = new T.Mesh(ringG, m);
+  r1.rotation.x = -Math.PI/2; r1.position.y = len/2;
+  r2.rotation.x = Math.PI/2;  r2.position.y = -len/2;
+  g.add(outer, inner, r1, r2);
+  g.rotation.z = Math.PI/2;
+  return g;
+}
+
+register('pipe', tubeMesh(PIPE_OD/2, PIPE_ID/2, PIPE_L, mat(C.pvc,{r:0.55})), 0);
+
+function adapter(sign){
+  var g = new T.Group();
+  var mD = mat(C.pvcDark,{r:0.58});
+  // socket shell over the pipe end
+  g.add(tubeMesh(35, PIPE_OD/2+0.4, SOCK, mD));
+  // hex collar
+  var hex = new T.Mesh(new T.CylinderGeometry(37, 37, 12, 6), mD);
+  hex.rotation.z = Math.PI/2; hex.position.x = sign*(SOCK/2+6); g.add(hex);
+  // male thread stub
+  var th = tubeMesh(30, 23, 40, mD);
+  th.position.x = sign*(SOCK/2+12+20); g.add(th);
+  for(var i=0;i<9;i++){
+    var tr = new T.Mesh(new T.TorusGeometry(30, 1.0, 6, 40), mD);
+    tr.rotation.y = Math.PI/2;
+    tr.position.x = sign*(SOCK/2+14+i*4.2);
+    g.add(tr);
+  }
+  return g;
+}
+var aA = adapter(-1); aA.position.x = -(PIPE_L/2 - SOCK/2);
+var aB = adapter(1);  aB.position.x =  (PIPE_L/2 - SOCK/2);
+register('adapt_a', aA, -1);
+register('adapt_b', aB, 1);
+
+function endCap(sign, drilled){
+  var g = new T.Group();
+  var m = mat(C.pvc,{r:0.5});
+  var body = tubeMesh(35, 30.5, 30, m); g.add(body);
+  var face = new T.Mesh(new T.CircleGeometry(35, 48), m);
+  face.rotation.y = sign*Math.PI/2; face.position.x = sign*15; g.add(face);
+  var dome = new T.Mesh(new T.SphereGeometry(35, 40, 16, 0, Math.PI*2, 0, Math.PI/2),
+                        m);
+  dome.scale.set(1,0.18,1); dome.rotation.z = sign*Math.PI/2; dome.position.x = sign*15; g.add(dome);
+  for(var i=0;i<4;i++){ // grip ribs
+    var rib = new T.Mesh(new T.BoxGeometry(26, 3, 7), m);
+    rib.position.x = sign*(-1); rib.rotation.x = i*Math.PI/4;
+    rib.position.y = Math.cos(i*Math.PI/4)*35; rib.position.z = Math.sin(i*Math.PI/4)*35;
+    g.add(rib);
+  }
+  if(drilled){
+    var hole = new T.Mesh(new T.CylinderGeometry(6.25,6.25,10,20), mat(0x0a0c10,{r:1}));
+    hole.rotation.z = Math.PI/2; hole.position.x = sign*16; g.add(hole);
+  }
+  return g;
+}
+var capA = endCap(-1,false); capA.position.x = -(PIPE_L/2 + 46);
+var capB = endCap(1,true);   capB.position.x =  (PIPE_L/2 + 46);
+register('cap_a', capA, -1);
+register('cap_b', capB, 1);
+
+// PG7 gland
+var gl = new T.Group();
+var gm = mat(C.gland,{r:0.42,m:0.1});
+gl.add((function(){ var n=tubeMesh(6.25,2.6,14,gm); n.position.x=-7; return n; })());
+var ghex = new T.Mesh(new T.CylinderGeometry(8.5,8.5,9,6), gm);
+ghex.rotation.z=Math.PI/2; gl.add(ghex);
+var dome2 = new T.Mesh(new T.CylinderGeometry(7.6,8.4,13,24), gm);
+dome2.rotation.z=-Math.PI/2; dome2.position.x=10; gl.add(dome2);
+for(var k=0;k<14;k++){
+  var kn = new T.Mesh(new T.BoxGeometry(12,1,1.3), gm);
+  kn.position.x=10; kn.rotation.x = k*Math.PI/7;
+  kn.position.y=Math.cos(k*Math.PI/7)*7.8; kn.position.z=Math.sin(k*Math.PI/7)*7.8;
+  gl.add(kn);
+}
+gl.position.x = PIPE_L/2 + 46 + 20;
+register('gland', gl, 1);
+
+/* ---------- geometry: internals ---------- */
+function holder(x){
+  var g = new T.Group();
+  var m = mat(C.holder,{r:0.78});
+  var W=42.08, H=36.69, L=78.84, t=3.2;
+  // two end plates + two side rails (open cage, so cells read through)
+  [-1,1].forEach(function(s){
+    var p = new T.Mesh(new T.BoxGeometry(t, H, W), m); p.position.x = s*(L/2-t/2); g.add(p);
+  });
+  [-1,1].forEach(function(s){
+    var r = new T.Mesh(new T.BoxGeometry(L, H, 3), m); r.position.z = s*(W/2-1.5); g.add(r);
+    var b = new T.Mesh(new T.BoxGeometry(L, 3, W), m); b.position.y = s*(H/2-1.5); g.add(b);
+  });
+  g.position.set(x, -4, 0);
+  return g;
+}
+function cells(x){
+  var g = new T.Group();
+  var body = mat(C.cell,{r:0.5}), cap = mat(C.cellCap,{r:0.35,m:0.65});
+  [-1,0,1].forEach(function(i){
+    var c = new T.Mesh(new T.CylinderGeometry(9.3,9.3,65.2,26), body);
+    c.rotation.z = Math.PI/2; c.position.z = i*13.2; g.add(c);
+    [-1,1].forEach(function(s){
+      var e = new T.Mesh(new T.CylinderGeometry(6.2,6.2,1.6,20), cap);
+      e.rotation.z=Math.PI/2; e.position.set(s*33.4, 0, i*13.2); g.add(e);
+    });
+  });
+  g.position.set(x, -4, 0);
+  return g;
+}
+register('pack1', holder(-156), -1);
+register('cells1', cells(-156), -1);
+register('pack2', holder(-72), -1);
+register('cells2', cells(-72), -1);
+
+/* ---------- board detail ---------- */
+var mPin   = mat(0x2a2e35,{r:0.42,m:0.7}),
+    mChip  = mat(0x16171a,{r:0.48}),
+    mMetal = mat(0xb4bcc4,{r:0.3,m:0.85}),
+    mTin   = mat(0xd6dbe0,{r:0.26,m:0.9});
+
+function headerRow(g, y, x0, n, z){
+  for(var i=0;i<n;i++){
+    var p = new T.Mesh(new T.BoxGeometry(0.9, 2.8, 0.9), mPin);
+    p.position.set(x0 + i*2.54, y - 1.4, z);
+    g.add(p);
+  }
+}
+function nanoDetail(g, top, bl, bw){
+  var ze = bw/2 - 1.27;
+  headerRow(g, top, -bl/2 + 2.2, 15, ze);
+  headerRow(g, top, -bl/2 + 2.2, 15, -ze);
+  var mcu = new T.Mesh(new T.BoxGeometry(7, 1.2, 7), mChip);
+  mcu.position.set(2, top + 0.6, 0); g.add(mcu);
+  var ch = new T.Mesh(new T.BoxGeometry(5, 1.0, 4), mChip);
+  ch.position.set(-11, top + 0.5, 0); g.add(ch);
+  var usb = new T.Mesh(new T.BoxGeometry(5.6, 2.6, 7.6), mTin);
+  usb.position.set(-bl/2 + 1.6, top + 1.3, 0); g.add(usb);
+  var res = new T.Mesh(new T.BoxGeometry(3.2, 1.0, 2.0), mat(0xb6b0a0,{r:0.5}));
+  res.position.set(9, top + 0.5, 4); g.add(res);
+}
+function rtcDetail(g, top, bl, bw){
+  var ds = new T.Mesh(new T.BoxGeometry(10, 1.5, 7.5), mChip);
+  ds.position.set(-6, top + 0.75, -2); g.add(ds);
+  var cell = new T.Mesh(new T.CylinderGeometry(9.8, 9.8, 3.2, 30), mTin);
+  cell.position.set(7, top + 1.6, 0); g.add(cell);
+  var clip = new T.Mesh(new T.TorusGeometry(10.2, 0.7, 8, 30), mMetal);
+  clip.rotation.x = Math.PI/2; clip.position.set(7, top + 1.0, 0); g.add(clip);
+  headerRow(g, top, -bl/2 + 3, 6, bw/2 - 1.27);
+}
+function sdDetail(g, top, bl, bw){
+  var sock = new T.Mesh(new T.BoxGeometry(15, 2.2, 15), mMetal);
+  sock.position.set(5, top + 1.1, 0); g.add(sock);
+  var slot = new T.Mesh(new T.BoxGeometry(12, 0.9, 1.4), mat(0x0a0b0d,{r:0.9}));
+  slot.position.set(5, top + 1.2, 7.6); g.add(slot);
+  var reg = new T.Mesh(new T.BoxGeometry(3, 0.9, 2.6), mChip);
+  reg.position.set(-11, top + 0.45, -5); g.add(reg);
+  var lvl = new T.Mesh(new T.BoxGeometry(5, 1.0, 4), mChip);
+  lvl.position.set(-11, top + 0.5, 3); g.add(lvl);
+  headerRow(g, top, -bl/2 + 3.5, 6, -(bw/2 - 1.27));
+}
+function boostDetail(g, top, bl, bw){
+  var ind = new T.Mesh(new T.CylinderGeometry(3.2, 3.2, 3.0, 18), mat(0x1a1c21,{r:0.72}));
+  ind.position.set(2, top + 1.5, -3); g.add(ind);
+  var pot = new T.Mesh(new T.BoxGeometry(6, 4, 6), mat(0x2b4a99,{r:0.5}));
+  pot.position.set(-8, top + 2, 2.5); g.add(pot);
+  var ic = new T.Mesh(new T.BoxGeometry(3, 0.9, 2.5), mChip);
+  ic.position.set(7, top + 0.45, 3.5); g.add(ic);
+  var cap = new T.Mesh(new T.CylinderGeometry(2.3, 2.3, 4.2, 16), mat(0x383d45,{r:0.5}));
+  cap.position.set(13, top + 2.1, -2); g.add(cap);
+}
+
+// carrier + board pairs, seated against the inner wall
+function carrier(x, cw, cl, bw, bl, bcol, bh, det){
+  var g = new T.Group();
+  var cm = mat(C.carrier,{r:0.82});
+  var shell = [];
+  var base = new T.Mesh(new T.BoxGeometry(cl, 5, cw), cm); base.position.y = -2.5;
+  g.add(base); shell.push(base);
+  [-1,1].forEach(function(s){
+    var w = new T.Mesh(new T.BoxGeometry(cl, 9, 2.4), cm);
+    w.position.set(0, 2.5, s*(cw/2-1.2)); g.add(w); shell.push(w);
+  });
+  var pcb = new T.Mesh(new T.BoxGeometry(bl, bh||1.3, bw), mat(bcol,{r:0.52}));
+  pcb.position.y = 1.2; g.add(pcb);
+  if(det) det(g, 1.2 + (bh || 1.3)/2, bl, bw);
+  g.userData.shell = shell; g.userData.board = pcb;
+  g.position.set(x, -15, 0);
+  g.rotation.x = 0;
+  return g;
+}
+// No converter was fitted on this deployment: the pack feeds the logger directly.
+var cRtc   = carrier(62, 26.1, 41.0, 21.5, 38.0, C.rtc,   1.3, rtcDetail);
+var cSd    = carrier(112, 28.2, 44.6, 23.6, 41.6, C.sd,   1.3, sdDetail);
+var cNano  = carrier(168, 22.8, 46.8, 18.22, 43.8, C.nano, 1.6, nanoDetail);
+register('rtc', cRtc, 1);
+register('sdmod', cSd, 1);
+register('nano', cNano, 1);
+// one legend entry highlights all four shells
+registry['carriers'] = {g:null, multi:['rtc','sdmod','nano'], shellOnly:true};
+
+// XT30 connectors + inline fuse
+function xt30(){
+  var g = new T.Group();
+  var body = new T.Mesh(new T.BoxGeometry(8.5, 12, 16), mat(0xe0b41d,{r:0.55}));
+  g.add(body);
+  [-4.6, 4.6].forEach(function(z){
+    var pin = new T.Mesh(new T.CylinderGeometry(1.7, 1.7, 7, 14),
+                         mat(0xc39618,{r:0.3,m:0.85}));
+    pin.rotation.z = Math.PI/2; pin.position.set(6, 0, z); g.add(pin);
+  });
+  return g;
+}
+var fz = new T.Group();
+var xtB = xt30(); xtB.position.set(-28, -4, 0);                        // pack 2 output
+var xtY = xt30(); xtY.rotation.y = Math.PI; xtY.position.set(-19, -4, 0); // mating Y
+var fuseBody = new T.Mesh(new T.CylinderGeometry(3.3, 3.3, 12, 16),
+                          mat(0x9aa3ac,{r:0.35,m:0.8}));
+fuseBody.rotation.z = Math.PI/2; fuseBody.position.set(-8, -7, 3);
+var fuseShrink = new T.Mesh(new T.CylinderGeometry(3.9, 3.9, 16, 16),
+                            mat(0x24272c,{r:0.7,t:true,o:0.55}));
+fuseShrink.rotation.z = Math.PI/2; fuseShrink.position.set(-8, -7, 3);
+fz.add(xtB, xtY, fuseBody, fuseShrink);
+register('fuse', fz, 0);
+
+/* ---------- internal wiring ---------- */
+var wiring = new T.Group();
+function run(pts, col, r){ wiring.add(wire(pts, col, r || 0.6)); }
+
+// pack 1 routed over pack 2 to the junction
+[[-3.5, C.wireR], [3.5, C.wireK]].forEach(function(o){
+  run([[-117,-1,o[0]], [-113,12,o[0]], [-85,18,o[0]], [-50,18,o[0]],
+       [-30,11,o[0]], [-24,-2,o[0]]], o[1], 1.1);
+});
+// pack 2 stub into its connector
+[[-4.6, C.wireR], [4.6, C.wireK]].forEach(function(o){
+  run([[-33,-4,o[0]], [-32.2,-4,o[0]]], o[1], 1.1);
+});
+// junction → fuse, then straight down the tube to the logger
+run([[-15,-4,-4.6], [-13,-6,0], [-14,-7,3]], C.wireR, 1.0);
+
+// pack rail: no converter on this build, so the battery feeds the boards directly
+// positive leaves the fuse, negative leaves the junction
+run([[-2,-7,3], [10,-10,-8], [24,-11.2,-13.5], [50,-11.4,-13.5], [80,-11,-13.5],
+     [110,-11.4,-13.5], [140,-11,-13.5], [160,-12,-8]], C.wireR, 1.0);
+run([[-15,-4,4.6], [10,-10,-11], [24,-11.2,-15.6], [50,-11.4,-15.6], [80,-11,-15.6],
+     [110,-11.4,-15.6], [140,-11,-15.6], [160,-12,-10]], C.wireK, 1.0);
+// taps down into each board
+[[48,C.wireR],[52,C.wireK],[98,C.wireR],[102,C.wireK],[150,C.wireR],[154,C.wireK]]
+ .forEach(function(t){
+  run([[t[0],-11.2,-14.5], [t[0],-12.4,-9]], t[1], 0.55);
+});
+// SPI, Nano to the SD module
+for(var si=0; si<6; si++){
+  run([[148,-12.4,8], [140,-10.6,10+si*0.95], [132,-10.6,10+si*0.95], [126,-12.4,9]],
+      [C.wireB, C.wireK, C.wireR, 0xe0a060, 0x3f9b5a, 0xbfc4cb][si], 0.45);
+}
+// I2C, Nano to the RTC, running past the SD module
+for(var ii=0; ii<4; ii++){
+  run([[150,-12.6,9], [128,-10.2,14.5+ii*0.95], [92,-10.2,14.5+ii*0.95], [78,-12.6,10]],
+      [0xe0a060, 0xbfc4cb, C.wireB, C.wireK][ii], 0.45);
+}
+// sensor harness, gland through to the Nano: six channels, three 30 AWG each
+run([[286,-6,0], [250,-9,2], [220,-11,1], [196,-12.5,0]], C.wireK, 2.6);
+for(var hi=0; hi<6; hi++){
+  var zh = -7 + hi*2.8;
+  [[-0.75, C.wireR], [0, C.wireB], [0.75, C.wireK]].forEach(function(w){
+    run([[196,-12.5,w[0]], [192,-12.0,zh*0.6 + w[0]], [188,-12.8,zh + w[0]]], w[1], 0.4);
+  });
+}
+register('wiring', wiring, 0);
+
+/* ---------- harness ---------- */
+function wire(pts, col, rad){
+  var cur = new T.CatmullRomCurve3(pts.map(function(p){return new T.Vector3(p[0],p[1],p[2]);}));
+  return new T.Mesh(new T.TubeGeometry(cur, 44, rad||1.1, 7, false), mat(col,{r:0.55}));
+}
+var harness = new T.Group();
+harness.add(wire([[190,-12,0],[230,-8,2],[262,-4,0],[290,-2,0],[322,0,0],[360,2,0],
+                  [392,-5,0],[424,-19,0]], C.wireK, 2.6));
+[[-1.1,C.wireR],[0,C.wireB],[1.1,C.wireK]].forEach(function(o){
+  harness.add(wire([[196,-13,o[0]*2],[236,-9,o[0]*2.4],[268,-5,o[0]*2],[292,-2,o[0]]], o[1], 0.4));
+});
+register('harness', harness, 1);
+
+/* ---------- sensors, magnets, oysters (deployment) ---------- */
+var deployGroup = new T.Group(); deployGroup.visible = false; scene.add(deployGroup);
+
+var bed = new T.Mesh(new T.CircleGeometry(2100, 80), mat(C.bed,{r:1}));
+bed.rotation.x = -Math.PI/2; bed.position.y = -30.5; bed.receiveShadow = true;
+deployGroup.add(bed);
+scene.fog = null;
+
+var CH = [
+  {k:'s1', gap:4.5, a:-0.95, r:250}, {k:'s2', gap:4.5, a:-0.52, r:300},
+  {k:'s3', gap:3.5, a:-0.10, r:255}, {k:'s4', gap:3.6, a:0.34, r:305},
+  {k:'s5', gap:8.3, a:0.76, r:250}, {k:'s6', gap:3.6, a:1.18, r:300}
+];
+var sensorsG = new T.Group(), magnetsG = new T.Group(), oystersG = new T.Group(), leadsG = new T.Group();
+// One valve: a hemisphere pushed into an oyster shell — elongated, narrow at the
+// hinge, flaring at the bill, with concentric growth ridges and irregular lobes.
+function valve(L, W, D, seed, ridges){
+  var g = new T.SphereGeometry(1, 54, 26, 0, Math.PI*2, 0, Math.PI/2);
+  var p = g.attributes.position;
+  for(var i=0;i<p.count;i++){
+    var x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+    var ang = Math.atan2(z, x);
+    var d = (x + 1) / 2;                                   // 0 hinge → 1 bill
+    var ridge = 1 + 0.052*Math.sin(d*ridges*6.283 + seed); // growth bands
+    var lobe  = 1 + 0.085*Math.sin(ang*2 + seed*1.7)
+                  + 0.045*Math.sin(ang*3 - seed*2.3)
+                  + 0.022*Math.sin(ang*6 + seed*0.6);      // irregular, not fluted
+    var taper = 0.42 + 0.58*Math.sin(d*2.5 + 0.34);        // narrow at the umbo
+    p.setX(i, x * L * ridge * (0.94 + 0.12*d));
+    p.setZ(i, z * W * lobe * ridge * taper);
+    p.setY(i, y * D * ridge * (0.34 + 0.80*d));            // deepest at the bill
+  }
+  g.computeVertexNormals();
+  return g;
+}
+function oysterShell(L, W, seed, gape){
+  var g = new T.Group();
+  var tintA = new T.Color(0x8e8878).offsetHSL(0, 0, ((seed*13)%9)/140 - 0.03);
+  var tintB = new T.Color(0x9a9484).offsetHSL(0, 0, ((seed*7)%9)/140 - 0.03);
+  var lower = new T.Mesh(valve(L, W, L*0.52, seed, 9),
+                         mat(tintA.getHex(), {r:1, side:T.DoubleSide}));
+  lower.rotation.x = Math.PI;                              // cupped valve, down
+  var upper = new T.Mesh(valve(L*0.96, W*0.95, L*0.27, seed+2.4, 12),
+                         mat(tintB.getHex(), {r:1, side:T.DoubleSide}));
+  upper.position.y = gape;                                 // flat valve, lifted by the gape
+  var umbo = new T.Mesh(new T.SphereGeometry(W*0.20, 12, 8),
+                        mat(0x6d6659, {r:1}));
+  umbo.position.set(-L*0.88, gape*0.4, 0); umbo.scale.set(1, 0.6, 0.9);
+  g.add(lower, upper, umbo);
+  return g;
+}
+
+var senMats = [], magMats = [];
+CH.forEach(function(c, i){
+  var ox = 445 + Math.cos(c.a)*c.r*0.30, oz = Math.sin(c.a)*c.r*0.82;
+  var L  = 31 + (i%3)*3.5;
+  var og = oysterShell(L, 16.5 + (i%2)*2, i*1.9 + 0.7, c.gap*0.9);
+
+  // Magnet glued to the lower valve, sensor glued to the upper valve, both near the
+  // bill. The vertical gap between them is that channel's measured standoff.
+  var mMag = mat(C.magnet,{r:0.3,m:0.8}), mSen = mat(C.sensor,{r:0.5});
+  var mg = new T.Mesh(new T.CylinderGeometry(2.5, 2.5, 2.0, 20), mMag);
+  mg.position.set(L*0.99, -2.0, 0); mg.rotation.z = 0.30;      // lower valve, at the margin
+  var sv = new T.Mesh(new T.BoxGeometry(4.0, 2.2, 4.2), mSen);
+  sv.position.set(L*0.99, c.gap*0.9 + 2.4, 0); sv.rotation.z = -0.18; // upper valve, directly above
+  var pot = new T.Mesh(new T.BoxGeometry(5.6, 1.8, 5.8), mat(0x2a2f36,{r:0.8}));
+  pot.position.copy(sv.position); pot.rotation.z = sv.rotation.z;
+  pot.position.y -= 1.5;                                       // potted base and glue fillet
+  og.add(mg, sv, pot);
+  mg.userData.pid = 'magnets'; sv.userData.pid = 'sensors'; pot.userData.pid = 'sensors';
+  magMats.push(mMag); senMats.push(mSen);
+
+  // Turn each animal so its bill — and therefore the sensor — faces the tube. The
+  // lead then arrives head-on instead of having to wrap around the shell.
+  var oy = -13;                       // cupped valve rests on the bed at -30.5
+  var FAN = new T.Vector3(424, -19, 0);
+  var theta = Math.atan2(oz, FAN.x - ox);
+  og.position.set(ox, oy, oz);
+  og.rotation.y = theta;
+  if(c.k==='s3'||c.k==='s4'){        // mounted inverted at deployment
+    og.rotation.z = Math.PI;
+    og.rotation.y = theta + Math.PI;  // keep the bill facing the tube through the flip
+    og.position.y = oy + 11 + c.gap;
+  }
+  oystersG.add(og);
+  og.updateMatrixWorld(true);
+  var sw = sv.getWorldPosition(new T.Vector3());   // where the leads must land
+
+  // approach the sensor along the line back to the bundle, so there is no kink
+  var dir  = new T.Vector3().subVectors(FAN, sw).setY(0).normalize();
+  var perp = new T.Vector3(-dir.z, 0, dir.x);
+  var ap1  = sw.clone().addScaledVector(dir, 30); ap1.y += 7;
+  var ap2  = sw.clone().addScaledVector(dir, 11); ap2.y += 2;
+
+  // Three 30 AWG conductors per channel. They stay bundled well clear of the gland
+  // before separating, so nothing is pinched where the harness leaves the tube.
+  var bz = (i - 2.5) * 1.4;                       // this channel's place in the bundle
+  [[-1.2, C.wireR], [0, C.wireB], [1.2, C.wireK]].forEach(function(w){
+    var o = w[0];
+    leadsG.add(wire([
+      [360,  2,  bz*0.35 + o*0.7],                // leaving the gland, still bundled
+      [392, -5,  bz*0.6  + o*0.8],
+      [424, -19, bz      + o*0.9],                // bundle reaches the bed
+      [470, -25, bz*2.4 + oz*0.22 + o*1.2],       // starts to separate
+      [ap1.x + perp.x*o*1.3, ap1.y, ap1.z + perp.z*o*1.3],
+      [ap2.x + perp.x*o*0.9, ap2.y, ap2.z + perp.z*o*0.9],
+      [sw.x  + perp.x*o*0.6, sw.y,  sw.z  + perp.z*o*0.6]
+    ], w[1], 0.4));
+  });
+});
+deployGroup.add(sensorsG, magnetsG, oystersG, leadsG);
+registry['oysters'] = {g:oystersG, deployOnly:true, mats:[]};
+oystersG.traverse(function(o){
+  if(!o.isMesh) return;
+  o.castShadow = true; o.receiveShadow = true;
+  if(!o.userData.pid) o.userData.pid = 'oysters';          // keep sensor/magnet tags
+  if(o.userData.pid === 'oysters' && registry['oysters'].mats.indexOf(o.material) < 0)
+    registry['oysters'].mats.push(o.material);
+});
+registry['sensors'] = {g:null, deployOnly:true, mats:senMats};
+registry['magnets'] = {g:null, deployOnly:true, mats:magMats};
+
+/* ---------- camera control ---------- */
+var sph = {r:900, th:0.62, ph:1.17}, target = new T.Vector3(40,-6,0);
+function place(){
+  camera.position.set(
+    target.x + sph.r*Math.sin(sph.ph)*Math.sin(sph.th),
+    target.y + sph.r*Math.cos(sph.ph),
+    target.z + sph.r*Math.sin(sph.ph)*Math.cos(sph.th));
+  camera.lookAt(target);
+}
+place();
+var drag=false, lx=0, ly=0;
+function down(x,y){ drag=true; lx=x; ly=y; }
+function move(x,y){
+  if(!drag) return;
+  sph.th -= (x-lx)*0.006;
+  sph.ph = Math.max(0.16, Math.min(2.98, sph.ph - (y-ly)*0.006));
+  lx=x; ly=y; place();
+}
+function up(){ drag=false; }
+var el = renderer.domElement;
+el.addEventListener('mousedown', function(e){ down(e.clientX,e.clientY); });
+window.addEventListener('mousemove', function(e){ move(e.clientX,e.clientY); });
+window.addEventListener('mouseup', up);
+el.addEventListener('touchstart', function(e){ down(e.touches[0].clientX,e.touches[0].clientY); }, {passive:true});
+el.addEventListener('touchmove', function(e){ move(e.touches[0].clientX,e.touches[0].clientY); }, {passive:true});
+el.addEventListener('touchend', up);
+el.addEventListener('wheel', function(e){
+  e.preventDefault();
+  sph.r = Math.max(240, Math.min(2200, sph.r * (1 + Math.sign(e.deltaY)*0.09)));
+  place();
+}, {passive:false});
+
+/* ---------- views ---------- */
+var view = 'assembled', spread = 0, picked = null;
+var SHELL = ['pipe','adapt_a','adapt_b','cap_a','cap_b'];
+
+function applyView(){
+  var dep = (view === 'deployed');
+  deployGroup.visible = dep;
+  Object.keys(registry).forEach(function(id){
+    var e = registry[id];
+    if(!e.g || e.multi) return;
+    if(e.deployOnly){ return; }
+    e.g.visible = true;
+  });
+  // shell transparency
+  SHELL.forEach(function(id){
+    var e = registry[id];
+    e.mats.forEach(function(m){
+      var clear = (view === 'cutaway') || (view === 'deployed');
+      m.transparent = clear || m.opacity < 1;
+      m.opacity = clear ? (view==='deployed'?0.30:0.17) : 1;
+      m.depthWrite = !clear;
+      m.needsUpdate = true;
+    });
+  });
+  var glm = registry['gland'];
+  glm.mats.forEach(function(m){ m.opacity = 1; m.transparent=false; m.depthWrite=true; });
+
+  registry['wiring'].g.visible = (view !== 'exploded');
+  if(dep){ target.set(330,-26,0); sph.r = 1400; sph.ph = 1.02; }
+  else { target.set(40,-6,0); sph.r = 900; }
+  place();
+  applySpread();
+}
+function applySpread(){
+  var f = (view === 'exploded') ? Math.max(spread, 0.001) : spread;
+  Object.keys(registry).forEach(function(id){
+    var e = registry[id];
+    if(!e.g || e.multi || e.deployOnly) return;
+    e.g.position.x = e.baseX + e.dir * f * 170;
+    e.g.position.y = e.baseY + (e.dir===0 ? f*52 : 0) + (e.settle||0);
+  });
+}
+
+/* ---------- as-deployed vs as-designed ---------- */
+var asBuilt = false;
+var LOOSE = ['pack1','cells1','pack2','cells2','fuse','rtc','sdmod','nano'];
+function applyBuilt(){
+  // only the Nano and the SD module went into printed carriers
+  ['rtc'].forEach(function(id){
+    registry[id].g.userData.shell.forEach(function(m){ m.visible = !asBuilt; });
+  });
+  // nothing was fixed to the pipe: the stack settled against the bore, slightly askew
+  LOOSE.forEach(function(id, i){
+    var e = registry[id];
+    e.g.rotation.x = asBuilt ? ((((i*37) % 11) - 5) * 0.013) : 0;
+    e.settle = asBuilt ? -7 : 0;
+  });
+  applySpread();
+  var ro = document.getElementById('readout');
+  if(asBuilt){
+    ro.innerHTML = '<div class="r-name">As deployed, 2 December 2026</div>' +
+      '<div class="r-note">Only the Nano and the SD module went in printed carriers. ' +
+      'The RTC went in bare. Nothing was fixed to the pipe, so ' +
+      'the stack slid in loose and settled against the bore — and retrieval means ' +
+      'pulling roughly 600 g of battery back out by the sensor harness, through the one ' +
+      'sealed joint.</div>';
+    ro.classList.add('on');
+  } else if(!picked){ ro.classList.remove('on'); }
+}
+
+function highlight(id){
+  picked = id;
+  Object.keys(registry).forEach(function(k){
+    var e = registry[k];
+    if(!e.mats) return;
+    e.mats.forEach(function(m){
+      if(!m.userData.base) m.userData.base = m.color.clone();
+      if(!id || k === id || (registry[id] && registry[id].multi && registry[id].multi.indexOf(k)>=0)){
+        m.color.copy(m.userData.base);
+        m.emissive.setHex(id && (k===id || (registry[id].multi&&registry[id].multi.indexOf(k)>=0)) ? 0x1d4a55 : 0x000000);
+      } else {
+        m.color.copy(m.userData.base).lerp(new T.Color(0x2a3038), 0.72);
+        m.emissive.setHex(0x000000);
+      }
+    });
+  });
+  document.querySelectorAll('.row').forEach(function(r){ r.classList.toggle('on', r.dataset.id === id); });
+  var ro = document.getElementById('readout');
+  var p = PARTS.filter(function(x){ return x.id===id; })[0];
+  if(p){
+    ro.innerHTML = '<div class="r-name">'+p.n+'</div><div class="r-dim">'+p.d+'</div>'+
+                   (p.note?'<div class="r-note">'+p.note+'</div>':'');
+    ro.classList.add('on');
+  } else ro.classList.remove('on');
+}
+
+/* ---------- legend ---------- */
+var list = document.getElementById('list'), lastG = null;
+PARTS.forEach(function(p){
+  if(p.g !== lastG){
+    var h = document.createElement('div'); h.className='grp'; h.textContent=p.g;
+    list.appendChild(h); lastG = p.g;
+  }
+  var row = document.createElement('div');
+  row.className='row'; row.dataset.id = p.id; row.tabIndex = 0;
+  row.innerHTML = '<span class="sw" style="background:#'+p.c.toString(16).padStart(6,'0')+'"></span>'+
+    '<span class="t"><span class="n">'+p.n+'</span><br><span class="d">'+p.d+'</span></span>'+
+    (p.q?'<span class="q">'+p.q+'</span>':'');
+  row.addEventListener('click', function(){ highlight(picked===p.id?null:p.id); });
+  row.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); row.click(); } });
+  row.addEventListener('mouseenter', function(){ if(!picked) highlight(p.id); });
+  row.addEventListener('mouseleave', function(){ if(picked===p.id && !row.classList.contains('locked')) {} });
+  list.appendChild(row);
+});
+
+/* ---------- picking ---------- */
+var ray = new T.Raycaster(), pt = new T.Vector2();
+el.addEventListener('click', function(e){
+  var r = el.getBoundingClientRect();
+  pt.x = ((e.clientX-r.left)/r.width)*2-1;
+  pt.y = -((e.clientY-r.top)/r.height)*2+1;
+  ray.setFromCamera(pt, camera);
+  var hits = ray.intersectObjects(scene.children, true);
+  for(var i=0;i<hits.length;i++){
+    var o = hits[i].object;
+    if(o.material && o.material.opacity < 0.5) continue;
+    var id = o.userData.pid;
+    while(!id && o.parent){ o = o.parent; id = o.userData.pid; }
+    if(id){ highlight(picked===id?null:id); return; }
+  }
+  highlight(null);
+});
+
+/* ---------- controls ---------- */
+document.getElementById('views').addEventListener('click', function(e){
+  var b = e.target.closest('button'); if(!b) return;
+  view = b.dataset.v;
+  document.querySelectorAll('#views button').forEach(function(x){
+    x.setAttribute('aria-pressed', String(x === b));
+  });
+  var sl = document.getElementById('ex');
+  if(view==='exploded' && +sl.value === 0){ sl.value = 62; spread = 0.62; }
+  if(view!=='exploded'){ sl.value = 0; spread = 0; }
+  applyView();
+});
+document.getElementById('built').addEventListener('change', function(e){
+  asBuilt = e.target.checked;
+  if(asBuilt && view === 'assembled'){
+    view = 'cutaway';
+    document.querySelectorAll('#views button').forEach(function(x){
+      x.setAttribute('aria-pressed', String(x.dataset.v === 'cutaway'));
+    });
+    applyView();
+  }
+  applyBuilt();
+});
+document.getElementById('ex').addEventListener('input', function(e){
+  spread = +e.target.value/100;
+  if(spread>0 && view!=='exploded' && view!=='deployed'){
+    view='exploded';
+    document.querySelectorAll('#views button').forEach(function(x){
+      x.setAttribute('aria-pressed', String(x.dataset.v==='exploded'));
+    });
+    applyView(); return;
+  }
+  applySpread();
+});
+
+/* ---------- loop ---------- */
+function resize(){
+  var w = stage.clientWidth, h = stage.clientHeight;
+  camera.aspect = w/h; camera.updateProjectionMatrix(); renderer.setSize(w,h);
+}
+window.addEventListener('resize', resize);
+applyView();
+(function loop(){ requestAnimationFrame(loop); renderer.render(scene, camera); })();
+})();
+</script>
+</body>
+</html>
