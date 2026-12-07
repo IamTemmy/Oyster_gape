@@ -135,7 +135,7 @@ footer b{color:var(--ink-dim);font-weight:400}
 <footer>
   <span>Overall <b>≈612 mm</b></span>
   <span>Pipe <b>Ø60.3 × 480 mm</b></span>
-  <span>Pack <b>1S6P, direct</b></span>
+  <span>Pack <b>1S6P → MT3608 → 5 V</b></span>
   <span>Cells <b>6 × INR18650-35E</b></span>
   <span>Dimensions as built; pipe length not recorded at cut</span>
 </footer>
@@ -179,8 +179,10 @@ var PARTS = [
    note:'Slots on this pack were never individually presence-tested before deployment.'},
   {id:'fuse',    g:'Power', n:'XT30 pair + inline fuse', d:'positive line, heat-shrunk', c:0xe0b41d,
    note:'Both packs meet at an XT30 junction; the fuse sits in the positive line downstream of it. It is the only protection left after the BMS was removed.'},
+  {id:'boost',   g:'Power', n:'MT3608 boost converter', d:'adjustable, set to 5 V', c:C.boost,
+   note:'The pack is 1S, 3.0–4.2 V, so a boost is required to reach 5 V. Output feeds the Nano 5 V pin directly, bypassing its regulator. Asynchronous topology: the output Schottky alone costs about 6 % at this load, and the part has no true shutdown.'},
   {id:'wiring',  g:'Power', n:'Internal wiring', d:'24 AWG power, 30 AWG signal', c:C.wireR,
-   note:'Pack 1 routed over pack 2 to the junction. No converter on this build, so the pack rail runs straight to the boards. SPI to the SD module, I2C to the RTC, and six channels of three 30 AWG conductors from the gland to the Nano.'},
+   note:'Pack 1 routed over pack 2 to the junction. One red positive line leaves the XT30 and feeds everything through the converter. SPI to the SD module, I2C to the RTC, and six channels of three 30 AWG conductors from the gland to the Nano.'},
 
   {id:'rtc',     g:'Logger', n:'DS3231 RTC',        d:'38.0 × 21.5 mm', c:C.rtc,
    note:'No backup coin cell fitted. The clock anchor survives only while the board stays powered.'},
@@ -444,15 +446,17 @@ function carrier(x, cw, cl, bw, bl, bcol, bh, det){
   g.rotation.x = 0;
   return g;
 }
-// No converter was fitted on this deployment: the pack feeds the logger directly.
+// the converter sits first in line, between the fuse and the three logger boards
+var cBoost = carrier(22, 24.0, 38.0, 20.0, 35.0, C.boost, 1.3, boostDetail);
 var cRtc   = carrier(62, 26.1, 41.0, 21.5, 38.0, C.rtc,   1.3, rtcDetail);
 var cSd    = carrier(112, 28.2, 44.6, 23.6, 41.6, C.sd,   1.3, sdDetail);
 var cNano  = carrier(168, 22.8, 46.8, 18.22, 43.8, C.nano, 1.6, nanoDetail);
+register('boost', cBoost, 1);
 register('rtc', cRtc, 1);
 register('sdmod', cSd, 1);
 register('nano', cNano, 1);
 // one legend entry highlights all four shells
-registry['carriers'] = {g:null, multi:['rtc','sdmod','nano'], shellOnly:true};
+registry['carriers'] = {g:null, multi:['boost','rtc','sdmod','nano'], shellOnly:true};
 
 // XT30 connectors + inline fuse
 function xt30(){
@@ -494,11 +498,20 @@ function run(pts, col, r){ wiring.add(wire(pts, col, r || 0.6)); }
 // junction → fuse, then straight down the tube to the logger
 run([[-15,-4,-4.6], [-13,-6,0], [-14,-7,3]], C.wireR, 1.0);
 
-// pack rail: no converter on this build, so the battery feeds the boards directly
-// positive leaves the fuse, negative leaves the junction
-run([[-2,-7,3], [10,-10,-8], [24,-11.2,-13.5], [50,-11.4,-13.5], [80,-11,-13.5],
+// pack rail (3.0–4.2 V): positive leaves the fuse, negative leaves the junction,
+// and both terminate at the converter input
+run([[-2,-7,3], [6,-9,-7], [14,-11.2,-13.5]], C.wireR, 1.0);
+run([[-15,-4,4.6], [4,-9,-10], [14,-11.2,-15.6]], C.wireK, 1.0);
+// up into the converter input end
+run([[14,-11.2,-14.0], [14,-12.4,-9]], C.wireR, 0.55);
+run([[18,-11.2,-15.2], [18,-12.4,-9]], C.wireK, 0.55);
+
+// 5 V rail: down out of the converter output end, then along to the three boards
+run([[30,-12.4,-9], [30,-11.2,-14.0]], C.wireR, 0.55);
+run([[34,-12.4,-9], [34,-11.2,-15.2]], C.wireK, 0.55);
+run([[30,-11.2,-13.5], [50,-11.4,-13.5], [80,-11,-13.5],
      [110,-11.4,-13.5], [140,-11,-13.5], [160,-12,-8]], C.wireR, 1.0);
-run([[-15,-4,4.6], [10,-10,-11], [24,-11.2,-15.6], [50,-11.4,-15.6], [80,-11,-15.6],
+run([[30,-11.2,-15.6], [50,-11.4,-15.6], [80,-11,-15.6],
      [110,-11.4,-15.6], [140,-11,-15.6], [160,-12,-10]], C.wireK, 1.0);
 // taps down into each board
 [[48,C.wireR],[52,C.wireK],[98,C.wireR],[102,C.wireK],[150,C.wireR],[154,C.wireK]]
@@ -737,10 +750,10 @@ function applySpread(){
 
 /* ---------- as-deployed vs as-designed ---------- */
 var asBuilt = false;
-var LOOSE = ['pack1','cells1','pack2','cells2','fuse','rtc','sdmod','nano'];
+var LOOSE = ['pack1','cells1','pack2','cells2','fuse','boost','rtc','sdmod','nano'];
 function applyBuilt(){
   // only the Nano and the SD module went into printed carriers
-  ['rtc'].forEach(function(id){
+  ['boost','rtc'].forEach(function(id){
     registry[id].g.userData.shell.forEach(function(m){ m.visible = !asBuilt; });
   });
   // nothing was fixed to the pipe: the stack settled against the bore, slightly askew
@@ -754,7 +767,7 @@ function applyBuilt(){
   if(asBuilt){
     ro.innerHTML = '<div class="r-name">As deployed, 2 December 2026</div>' +
       '<div class="r-note">Only the Nano and the SD module went in printed carriers. ' +
-      'The RTC went in bare. Nothing was fixed to the pipe, so ' +
+      'The converter and the RTC went in bare. Nothing was fixed to the pipe, so ' +
       'the stack slid in loose and settled against the bore — and retrieval means ' +
       'pulling roughly 600 g of battery back out by the sensor harness, through the one ' +
       'sealed joint.</div>';
